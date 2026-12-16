@@ -1,0 +1,28 @@
+{
+  "name": "esim-backends",
+  "version": "1.0.0",
+  "description": "Local eSIM sales channel and fulfilment demo API",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=20"},
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js",
+    "test:system": "node --test test/system*.test.js",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "migrate": "prisma migrate deploy",
+    "migrate:dev": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "seed": "node prisma/seed.js",
+    "grouping": "node src/grouping.js"
+  },
+  "prisma": {"seed": "node prisma/seed.js"},
+  "dependencies": {
+    "@prisma/client": "6.19.3"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3"
+  }
+}

@@ -1,0 +1,14 @@
+# Backend now builds from the app/ context so it can access documents/.
+# The two frontend services retain their own Docker contexts and ignore files.
+admin/
+client/
+**/node_modules/
+**/.next/
+**/.review/
+**/.env
+**/.env.*
+**/coverage/
+**/*.log
+**/.DS_Store
+.git/
+backends/data/

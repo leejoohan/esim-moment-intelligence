@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// Provider products are authoritative, immutable codes from the upstream catalogue.
+model ProviderProduct {
+  id           String @id @default(cuid())
+  code         String @unique
+  name         String
+  country      String
+  countryCode  String
+  type         String
+  allowance    String
+  days         Int
+  validityDays Int
+  costUsd      Decimal @db.Decimal(12, 2)
+  rule         String @db.Text
+  activeType   String
+  variations   Variation[]
+  units        EsimUnit[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  @@index([countryCode, type])
+}
+
+// A channel-specific group of provider products.
+model Listing {
+  id          String @id @default(cuid())
+  groupKey    String @unique
+  channel     String
+  country     String
+  countryCode String
+  type        String
+  title       String
+  status      String @default("DRAFT")
+  variations  Variation[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([channel, countryCode])
+}
+
+model Variation {
+  id            String @id @default(cuid())
+  listingId     String
+  productId     String
+  channel       String
+  overridePrice Decimal? @db.Decimal(12, 2)
+  priceMyr      Decimal @db.Decimal(12, 2)
+  syncStatus    String @default("SYNCED")
+  listing       Listing @relation(fields: [listingId], references: [id])
+  product       ProviderProduct @relation(fields: [productId], references: [id])
+  units         EsimUnit[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@unique([channel, productId])
+  @@index([listingId])
+}
+
+model Settings {
+  id      String @id @default("global")
+  fxRate  Decimal @default(4.00) @db.Decimal(10, 4)
+  markup  Decimal @default(1.50) @db.Decimal(10, 4)
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id          String @id @default(cuid())
+  externalId  String
+  channel     String
+  customerName String
+  email       String
+  status      String @default("PROCESSING")
+  grossMyr    Decimal @db.Decimal(12, 2)
+  feesMyr     Decimal @default(0) @db.Decimal(12, 2)
+  financeSource String
+  units       EsimUnit[]
+  refunds     Refund[]
+  events      WebhookEvent[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@unique([channel, externalId])
+  @@index([email])
+  @@index([channel, createdAt])
+}
+
+// A quantity is expanded into individual paid products. Each provider purchase is exactly
+// one unit, with its own stable idempotency key and snapshot of price, cost and FX.
+model EsimUnit {
+  id              String @id @default(cuid())
+  orderId         String
+  variationId     String?
+  productId       String
+  ordinal         Int
+  productName     String
+  country         String
+  allowance       String
+  days            Int
+  priceMyr        Decimal @db.Decimal(12, 2)
+  costUsd         Decimal @db.Decimal(12, 2)
+  fxRate          Decimal @db.Decimal(10, 4)
+  status          String @default("QUEUED")
+  activation      String @default("NOT_ACTIVE")
+  providerOrderNo String? @unique
+  iccid           String?
+  qrCode          String? @db.Text
+  idempotencyKey  String @unique
+  deliveryStatus  String @default("PENDING")
+  order           Order @relation(fields: [orderId], references: [id])
+  variation       Variation? @relation(fields: [variationId], references: [id], onDelete: SetNull)
+  product         ProviderProduct @relation(fields: [productId], references: [id])
+  refunds         Refund[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  @@unique([orderId, ordinal])
+  @@index([status])
+  @@index([productId])
+}
+
+model Refund {
+  id                 String @id @default(cuid())
+  orderId            String
+  unitId             String @unique
+  reason             String @db.Text
+  status             String @default("PENDING")
+  buyerRefundMyr     Decimal @default(0) @db.Decimal(12, 2)
+  providerCreditUsd  Decimal? @db.Decimal(12, 2)
+  providerCreditMyr  Decimal? @db.Decimal(12, 2)
+  activationAtRequest String
+  fxRate             Decimal @db.Decimal(10, 4)
+  note               String? @db.Text
+  order              Order @relation(fields: [orderId], references: [id])
+  unit               EsimUnit @relation(fields: [unitId], references: [id])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  @@index([status])
+  @@index([orderId])
+}
+
+model WebhookEvent {
+  id         String @id @default(cuid())
+  eventKey   String @unique
+  source     String
+  type       String
+  reference  String
+  status     String
+  payload    Json
+  orderId    String?
+  order      Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  @@index([source, createdAt])
+  @@index([reference])
+}
