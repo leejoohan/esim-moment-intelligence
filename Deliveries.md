@@ -4,7 +4,7 @@
 
 This document responds to each of the six items under **Deliverables** in the assignment. It also provides a practical demonstration sequence for catalogue management, pricing, order fulfilment, refunds, profit and reporting.
 
-The system is a TypeScript-based local demo for Website, Shopee MY and Lazada MY. The supplied 570-product catalogue is used in full. Provider issuance, marketplace orders, marketplace finance, price pushes and payments are simulated; no production credentials are required.
+The system is a local demo for Website, Shopee MY and Lazada MY. All three application services are implemented in **TypeScript 5.9.3**, with strict type checking enabled. Next.js uses `.tsx` for React pages and components, and `.ts` for configuration and typed modules. The backend API, business rules, Prisma seed scripts, database readiness checks, smoke script and automated tests are written in `.ts`. The supplied 570-product catalogue is used in full. Provider issuance, marketplace orders, marketplace finance, price pushes and payments are simulated; no production credentials are required.
 
 ## 1. Why these frameworks, database and libraries?
 
@@ -12,8 +12,8 @@ The system is a TypeScript-based local demo for Website, Shopee MY and Lazada MY
 
 ```mermaid
 flowchart LR
-    A[Admin portal<br/>Next.js :3001] --> B[Node.js REST API<br/>:4000]
-    C[Client e-store<br/>Next.js :3000] --> B
+    A[Admin portal<br/>Next.js + TypeScript :3001] --> B[Node.js + TypeScript<br/>REST API :4000]
+    C[Client e-store<br/>Next.js + TypeScript :3000] --> B
     B --> D[Prisma ORM]
     D --> E[(MySQL 8)]
     B --> F[Provider adapter<br/>Catalogue and eSIM issuance mock]
@@ -24,8 +24,9 @@ flowchart LR
 
 | Component | Selection | Reason |
 |---|---|---|
-| Admin and client | Next.js 15 / React 19 / TypeScript | Separate customer and administrator experiences; reusable UI components, routing and server deployment; each application can evolve independently. |
-| Backend | Node.js, native HTTP, ESM TypeScript | A shared REST API for both portals, asynchronous provider callbacks and channel adapters, without unnecessary framework dependencies for the assignment. |
+| Admin and client | Next.js 15 / React 19 / TypeScript 5.9.3 | Separate customer and administrator experiences; reusable UI components, routing and server deployment; each application can evolve independently. |
+| Backend | Node.js 22 (Docker), native HTTP, TypeScript 5.9.3 (NodeNext ESM) | A shared REST API for both portals, asynchronous provider callbacks and channel adapters, without unnecessary framework dependencies for the assignment. |
+| Type safety | TypeScript strict mode | Explicit request/response models, typed React props and state, Prisma-generated model/client types, and compile-time checks across application code and tests. |
 | ORM | Prisma 6 | Meets the mandatory ORM requirement; declarative relationships, typed generated data-access client, migrations and transaction support. |
 | Database | MySQL 8 | Orders, unit fulfilment, channel variations and refunds are relational. Unique constraints, foreign keys, decimal money types and transactions protect consistency. |
 | Testing | Node.js built-in `node:test` on compiled TypeScript tests | Fast, low-dependency automated tests for grouping, pricing, operations and API contracts. |
@@ -36,16 +37,63 @@ flowchart LR
 
 ```text
 app/
-├── admin/                        Admin Next.js TypeScript portal
-├── client/                       Client Next.js TypeScript e-store
-├── backends/                     TypeScript Node.js REST API + Prisma ORM
-│   ├── prisma/                   Schema, migrations and seed scripts
-│   ├── src/                      Backend API and business rules
-│   ├── test/                     Automated TypeScript tests
-│   ├── scripts/                  Startup and end-to-end smoke test
-│   ├── Dockerfile
-│   ├── tsconfig.json             TypeScript compile configuration
-│   └── package.json
+├── admin/                        Admin Next.js + TypeScript portal
+│   ├── app/                      App Router (.tsx), global styles
+│   │   ├── layout.tsx
+│   │   ├── page.tsx
+│   │   └── [...slug]/page.tsx
+│   ├── components/               Typed React components and API models
+│   │   ├── Admin.tsx
+│   │   ├── Catalogue.tsx
+│   │   ├── Dashboard.tsx
+│   │   ├── Operations.tsx
+│   │   ├── ui.tsx
+│   │   ├── icons.ts
+│   │   ├── types.ts
+│   │   └── operations-types.ts
+│   ├── next.config.ts
+│   ├── next-env.d.ts
+│   ├── tsconfig.json
+│   ├── package.json
+│   └── Dockerfile
+├── client/                       Client Next.js + TypeScript e-store
+│   ├── app/                      App Router (.tsx), global styles
+│   │   ├── layout.tsx
+│   │   └── [[...slug]]/page.tsx
+│   ├── components/
+│   │   ├── Store.tsx
+│   │   ├── Icon.tsx
+│   │   └── types.ts
+│   ├── next.config.ts
+│   ├── next-env.d.ts
+│   ├── tsconfig.json
+│   ├── package.json
+│   └── Dockerfile
+├── backends/                     TypeScript REST API + Prisma ORM
+│   ├── src/
+│   │   ├── server.ts             Entry point, HTTP server and routes
+│   │   ├── db.ts                 Prisma client
+│   │   ├── catalogue.ts          Catalogue, pricing and listing API
+│   │   ├── grouping.ts           Channel grouping and validation
+│   │   ├── operations.ts         Orders, fulfilment and refunds
+│   │   ├── operations-logic.ts   Order rules and mock provider logic
+│   │   └── system.ts             Reporting and integrations
+│   ├── prisma/
+│   │   ├── schema.prisma
+│   │   ├── migrations/           MySQL SQL migrations
+│   │   ├── seed.ts
+│   │   ├── seed-catalogue.ts
+│   │   └── seed-orders.ts
+│   ├── test/                     Automated *.test.ts tests
+│   ├── scripts/
+│   │   ├── wait-for-db.ts
+│   │   ├── smoke.ts
+│   │   ├── start.sh              Container startup orchestration
+│   │   └── dev.sh                Development watch mode
+│   ├── tsconfig.json
+│   ├── package.json
+│   ├── package-lock.json
+│   └── Dockerfile
 ├── documents/                    Assignment and canonical provider catalogue
 │   ├── README.md                 Original assignment
 │   ├── provider-api.md           Provider API specification
@@ -60,7 +108,19 @@ app/
 └── VERIFICATION.md               Test and build verification
 ```
 
-`app/` is the self-contained application and submission root. All three services use TypeScript; backend `tsc` emits runnable JavaScript under `dist/`, while frontend Next.js builds compile `.tsx` UI and `.ts` modules. The backend loads the canonical JSON from `documents/`; its Docker build uses the `app/` context and includes the catalogue at the same relative path. The separate mockup gallery outside `app/` is an optional visual reference, not a runtime dependency.
+The tree lists the principal source and configuration files; static assets, generated files and installed dependencies are omitted for clarity. `app/` is the self-contained application and submission root. The backend loads the canonical JSON from `documents/`; its Docker build uses the `app/` context and includes the catalogue at the same relative path. The separate mockup gallery outside `app/` is an optional visual reference, not a runtime dependency.
+
+### TypeScript compilation and type safety
+
+| Concern | Admin and client | Backend |
+|---|---|---|
+| Source | `.tsx` pages/components, `.ts` modules/config | `.ts` API, business logic, seeds, scripts and tests |
+| Compiler configuration | `tsconfig.json`: strict, `allowJs: false`, `noEmit`, bundler module resolution | `tsconfig.json`: strict, `NodeNext` module/module resolution, ES2022, `noEmitOnError` |
+| Type check | `npm run typecheck` runs Next.js route type generation and the TypeScript compiler | `npm run typecheck` runs TypeScript with no emit |
+| Production build | `npm run build` compiles Next.js standalone output | `npm run build` compiles TypeScript to `dist/` |
+| Runtime | Next.js standalone server | `npm start` executes the compiled server |
+
+The application source is TypeScript, not handwritten JavaScript. Next.js emits JavaScript in `.next/` and the backend compiler emits JavaScript in `dist/` for execution by Node.js. The backend uses `.js` import specifiers in TypeScript where required by NodeNext ESM so those imports resolve correctly after compilation. CSS, JSON fixtures, Prisma schema, SQL migrations and Docker/shell configuration retain their appropriate formats. No runtime database schema changes are required for the TypeScript conversion.
 
 See the [API contract](CONTRACT.md). The [implementation review gallery](../mockups/implementation-review/index.html) is available when the enclosing project workspace is included.
 
@@ -273,12 +333,13 @@ For the seeded database in Docker, `GET /api/grouping` reports actual listing co
 
 ```mermaid
 flowchart TD
-    A[Docker Compose up] --> B[MySQL starts and initializes persistent volume]
+    Z[Build images: TypeScript compilation and Prisma client generation] --> A[Docker Compose starts containers]
+    A --> B[MySQL starts and initializes persistent volume]
     B --> C[Authenticated TCP query succeeds]
-    C --> D[Backend waits for database readiness]
+    C --> D[Run compiled database readiness check]
     D --> E[Prisma migrate deploy]
-    E --> F[Seed provider catalogue and mock orders]
-    F --> G[Start Node.js REST API and worker]
+    E --> F[Run compiled catalogue and order seed]
+    F --> G[Start compiled TypeScript REST API and worker]
     G --> H[Backend health endpoint succeeds]
     H --> I[Start Admin and Client apps]
 ```
@@ -324,15 +385,26 @@ docker compose exec backend npm run seed
 docker compose exec backend npm run grouping
 ```
 
-The backend Docker startup applies the migration and seeds products/listings/sample orders. Seeding is idempotent for existing records. `docker compose down` stops the services without deleting MySQL data. Do not use `down -v` unless intentionally discarding the demo database.
+The backend Docker image generates the Prisma client and compiles the TypeScript source at build time. Its startup script runs the compiled readiness check, applies the migration, executes the compiled seed for products/listings/sample orders, and starts the compiled API. Both Next.js Docker images compile TypeScript into standalone production builds. Seeding is idempotent for existing records. `docker compose down` stops the services without deleting MySQL data. Do not use `down -v` unless intentionally discarding the demo database.
 
 **DB startup troubleshooting:** the initial startup encountered `P1001` while connecting to `mysql:3306`. The Compose probe was changed to verify TCP, the application user and target DB, and the backend now retries connection-readiness failures before migration. If startup fails, inspect `docker compose logs --tail=150 backend mysql` rather than deleting the volume.
 
 ## 5. How to run the tests and demonstrate requirements
 
-### 5.1 Automated test commands
+### 5.1 TypeScript checks and automated tests
 
-Run from `app/` (Docker stack running):
+For local development verification, run these commands from `app/` with Node.js installed. Each service is independently buildable:
+
+```sh
+# Admin and client: install dependencies, generate route types, check and build.
+(cd admin && npm install && npm run typecheck && npm run build)
+(cd client && npm install && npm run typecheck && npm run build)
+
+# Backend: install dependencies, generate Prisma types, check and build.
+(cd backends && npm ci && npm run prisma:generate && npm run typecheck && npm run build)
+```
+
+The backend test runner compiles the TypeScript tests before executing them. Run from `app/` (Docker stack running):
 
 ```sh
 docker compose exec backend npm test
@@ -342,7 +414,8 @@ Or from `app/backends/` with Node.js installed:
 
 ```sh
 npm ci
-npx prisma generate
+npm run prisma:generate
+npm run typecheck
 npm test
 ```
 
