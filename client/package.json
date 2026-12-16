@@ -1,1 +1,23 @@
-{"name":"tripsignal-client","version":"1.0.0","private":true,"scripts":{"dev":"next dev -H 0.0.0.0 -p 3000","build":"next build","start":"next start -H 0.0.0.0 -p 3000"},"dependencies":{"next":"15.5.29","react":"19.1.0","react-dom":"19.1.0","qrcode.react":"4.2.0"}}
+{
+  "name": "tripsignal-client",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3000",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "15.5.29",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "qrcode.react": "4.2.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "20.19.22",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2"
+  }
+}

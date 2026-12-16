@@ -4,7 +4,7 @@
 
 This document responds to each of the six items under **Deliverables** in the assignment. It also provides a practical demonstration sequence for catalogue management, pricing, order fulfilment, refunds, profit and reporting.
 
-The system is a JavaScript-based, local demo for Website, Shopee MY and Lazada MY. The supplied 570-product catalogue is used in full. Provider issuance, marketplace orders, marketplace finance, price pushes and payments are simulated; no production credentials are required.
+The system is a TypeScript-based local demo for Website, Shopee MY and Lazada MY. The supplied 570-product catalogue is used in full. Provider issuance, marketplace orders, marketplace finance, price pushes and payments are simulated; no production credentials are required.
 
 ## 1. Why these frameworks, database and libraries?
 
@@ -24,11 +24,11 @@ flowchart LR
 
 | Component | Selection | Reason |
 |---|---|---|
-| Admin and client | Next.js 15 / React 19 | Separate customer and administrator experiences; reusable UI components, routing and server deployment; each application can evolve independently. |
-| Backend | Node.js, native HTTP, ESM JavaScript | A shared REST API for both portals, asynchronous provider callbacks and channel adapters, without unnecessary framework dependencies for the assignment. |
+| Admin and client | Next.js 15 / React 19 / TypeScript | Separate customer and administrator experiences; reusable UI components, routing and server deployment; each application can evolve independently. |
+| Backend | Node.js, native HTTP, ESM TypeScript | A shared REST API for both portals, asynchronous provider callbacks and channel adapters, without unnecessary framework dependencies for the assignment. |
 | ORM | Prisma 6 | Meets the mandatory ORM requirement; declarative relationships, typed generated data-access client, migrations and transaction support. |
 | Database | MySQL 8 | Orders, unit fulfilment, channel variations and refunds are relational. Unique constraints, foreign keys, decimal money types and transactions protect consistency. |
-| Testing | Node.js built-in `node:test` | Fast, low-dependency automated tests for grouping, pricing, operations and API contracts. |
+| Testing | Node.js built-in `node:test` on compiled TypeScript tests | Fast, low-dependency automated tests for grouping, pricing, operations and API contracts. |
 | Deployment | Docker Compose | Reproducible local services with persistent database volume, health checks, automatic migration and seeding. |
 | QR rendering | `qrcode.react` | Renders the stored LPA activation string as a scannable QR on authorized demo detail views. |
 
@@ -36,14 +36,15 @@ flowchart LR
 
 ```text
 app/
-├── admin/                        Admin Next.js portal
-├── client/                       Client Next.js e-store
-├── backends/                     Node.js REST API + Prisma ORM
+├── admin/                        Admin Next.js TypeScript portal
+├── client/                       Client Next.js TypeScript e-store
+├── backends/                     TypeScript Node.js REST API + Prisma ORM
 │   ├── prisma/                   Schema, migrations and seed scripts
 │   ├── src/                      Backend API and business rules
-│   ├── test/                     Automated tests
+│   ├── test/                     Automated TypeScript tests
 │   ├── scripts/                  Startup and end-to-end smoke test
 │   ├── Dockerfile
+│   ├── tsconfig.json             TypeScript compile configuration
 │   └── package.json
 ├── documents/                    Assignment and canonical provider catalogue
 │   ├── README.md                 Original assignment
@@ -59,7 +60,7 @@ app/
 └── VERIFICATION.md               Test and build verification
 ```
 
-`app/` is the self-contained application and submission root. The backend loads the canonical JSON from `documents/`; its Docker build uses the `app/` context and includes the catalogue at the same relative path. The separate mockup gallery outside `app/` is an optional visual reference, not a runtime dependency.
+`app/` is the self-contained application and submission root. All three services use TypeScript; backend `tsc` emits runnable JavaScript under `dist/`, while frontend Next.js builds compile `.tsx` UI and `.ts` modules. The backend loads the canonical JSON from `documents/`; its Docker build uses the `app/` context and includes the catalogue at the same relative path. The separate mockup gallery outside `app/` is an optional visual reference, not a runtime dependency.
 
 See the [API contract](CONTRACT.md). The [implementation review gallery](../mockups/implementation-review/index.html) is available when the enclosing project workspace is included.
 
@@ -202,7 +203,7 @@ flowchart TD
 
 ### 3.2 Verified grouping results
 
-Generated from the real source catalogue using the current [grouping algorithm](backends/src/grouping.js).
+Generated from the real source catalogue using the current [grouping algorithm](backends/src/grouping.ts).
 
 | Destination | Provider SKUs | Website listings | Shopee listings | Lazada listings |
 |---|---:|---:|---:|---:|
@@ -251,7 +252,8 @@ npm run grouping -- --json
 The first command prints all **62 listings** including country, type, SKU count, minimum/maximum price and ratio. The second additionally prints data/day tiers and each mapped provider product code. To generate a clean machine-readable JSON file instead of mixed terminal output:
 
 ```sh
-node --input-type=module -e 'import {generateGroups} from "./src/grouping.js"; console.log(JSON.stringify(generateGroups(), null, 2))' > grouping-report.json
+npm run build
+node --input-type=module -e 'import {generateGroups} from "./dist/src/grouping.js"; console.log(JSON.stringify(generateGroups(), null, 2))' > grouping-report.json
 ```
 
 For the seeded database in Docker, `GET /api/grouping` reports actual listing counts, coverage and validation; `GET /api/listings?channel=SHOPEE` (or `LAZADA`, `WEB`) returns groups, and `GET /api/listings/:id` returns mapped variations. The Admin **Channel listings → Grouping review** and **Listing builder** screens visualize these relationships.
@@ -344,16 +346,16 @@ npx prisma generate
 npm test
 ```
 
-The last locally rerun suite returned **26 total tests: 25 passed, 0 failed and 1 skipped** (the opt-in live MySQL lifecycle test). The Next.js admin/client production builds, Prisma schema validation and Docker Compose configuration also passed in earlier verification. See [VERIFICATION.md](VERIFICATION.md) for scope and startup follow-up.
+The last locally rerun suite returned **26 total tests: 25 passed, 0 failed and 1 skipped** (the opt-in live MySQL lifecycle test). After the TypeScript conversion, both Next.js production builds, all three strict type checks, Prisma client generation/schema validation and Docker Compose configuration also passed. See [VERIFICATION.md](VERIFICATION.md) for scope and startup follow-up.
 
 | Test file | Coverage |
 |---|---|
-| [`catalogue.test.js`](backends/test/catalogue.test.js) | Exactly 570 source SKUs; unique full coverage on every channel; grouping counts; rectangle completeness; SKU and 7× caps; China worked example; precise rounding; deterministic grouping. |
-| [`operations-service.test.js`](backends/test/operations-service.test.js) | Service-level order intake, one unit per purchased quantity, identical order retries, ignores browser-supplied fees, rejects invalid provider signature before database access. |
-| [`operations.test.js`](backends/test/operations.test.js) | Per-unit status, successful/failed purchase costs, buyer and provider refund separation, zero credit, profit, QR visibility and trusted callback signature/acceptance. |
-| [`system.test.js`](backends/test/system.test.js) | Report reconciliation by channel/day/destination, Malaysia-time date filters, redaction, integration logging, router and frontend route registrations. |
-| [`startup.test.js`](backends/test/startup.test.js) | Database readiness retries, fail-fast invalid credentials and bounded retry count. |
-| [`operations-mysql.test.js`](backends/test/operations-mysql.test.js) | Optional real MySQL (demo) test: concurrent idempotent intake; distinct unit keys; provider failure/retry; duplicate callbacks; invalid signature; partial refund; explicit zero provider credit; late callback cannot expose refunded QR. |
+| [`catalogue.test.ts`](backends/test/catalogue.test.ts) | Exactly 570 source SKUs; unique full coverage on every channel; grouping counts; rectangle completeness; SKU and 7× caps; China worked example; precise rounding; deterministic grouping. |
+| [`operations-service.test.ts`](backends/test/operations-service.test.ts) | Service-level order intake, one unit per purchased quantity, identical order retries, ignores browser-supplied fees, rejects invalid provider signature before database access. |
+| [`operations.test.ts`](backends/test/operations.test.ts) | Per-unit status, successful/failed purchase costs, buyer and provider refund separation, zero credit, profit, QR visibility and trusted callback signature/acceptance. |
+| [`system.test.ts`](backends/test/system.test.ts) | Report reconciliation by channel/day/destination, Malaysia-time date filters, redaction, integration logging, router and frontend route registrations. |
+| [`startup.test.ts`](backends/test/startup.test.ts) | Database readiness retries, fail-fast invalid credentials and bounded retry count. |
+| [`operations-mysql.test.ts`](backends/test/operations-mysql.test.ts) | Optional real MySQL (demo) test: concurrent idempotent intake; distinct unit keys; provider failure/retry; duplicate callbacks; invalid signature; partial refund; explicit zero provider credit; late callback cannot expose refunded QR. |
 
 For the optional DB test, use a dedicated seeded local demo database with no concurrent fulfilment worker processing that test's order (the test directly drives callback timing). From `app/`:
 
@@ -368,7 +370,7 @@ This assumes MySQL remains started and the schema/catalogue have already been mi
 For a live HTTP walkthrough with all services running, from `app/`:
 
 ```sh
-node backends/scripts/smoke.mjs
+docker compose exec backend npm run smoke
 ```
 
 This creates an actual demo order/refund in the local database, checks catalogue constraints, exercises async fulfilment, repeats order intake and marketplace sync, and checks that refunded units lose QR access. It is not intended for production data. The optional live DB test and HTTP smoke script have not been executed from the restricted workspace; run them on the host for end-to-end acceptance.

@@ -1,6 +1,6 @@
 # eSIM commerce — local implementation
 
-The application is split into three independently buildable services and a MySQL 8 database. The root of the application project is `app/`. It implements the selected **Admin A** / **Client E-store A** styles; the original mockup layouts and destination imagery under `../mockups/source/` are optional references, not runtime dependencies. See [Deliveries.md](Deliveries.md) for the assignment deliverables and reviewer walkthrough.
+The application is written in TypeScript and split into three independently buildable services and a MySQL 8 database. The root of the application project is `app/`. It implements the selected **Admin A** / **Client E-store A** styles; the original mockup layouts and destination imagery under `../mockups/source/` are optional references, not runtime dependencies. See [Deliveries.md](Deliveries.md) for the assignment deliverables and reviewer walkthrough.
 
 ## Quick start (Docker Compose)
 
@@ -20,7 +20,7 @@ docker compose logs -f backend
 | Backend API | http://localhost:4000/api |
 | MySQL development port | 127.0.0.1:3307 |
 
-Backend startup waits for an authenticated MySQL TCP connection, executes **Prisma migrate deploy**, seeds the provider catalogue and demo records, and starts the API. The MySQL volume survives restarts. The defaults are local demonstration credentials, not production secrets. The Compose services are bound to localhost.
+The backend Docker image compiles TypeScript to JavaScript in `backends/dist/` before startup; both Next.js applications compile their TS/TSX sources during build. Backend startup waits for an authenticated MySQL TCP connection, executes **Prisma migrate deploy**, seeds the provider catalogue and demo records, and starts the API. The MySQL volume survives restarts. The defaults are local demonstration credentials, not production secrets. The Compose services are bound to localhost.
 
 ```sh
 docker compose ps
@@ -28,7 +28,7 @@ docker compose exec backend npx prisma migrate status
 docker compose exec backend npm run seed       # idempotent seed
 docker compose exec backend npm run grouping   # grouping report
 docker compose exec backend npm test
-node backends/scripts/smoke.mjs                         # creates/changes demo orders
+docker compose exec backend npm run smoke      # creates/changes demo orders
 ```
 
 Stop: `docker compose down`. To deliberately reset all data in this local demo only, remove its database volume using `docker compose down -v`; this deletes all stored records.
@@ -43,7 +43,7 @@ Next.js e-store (3000)┘                              │
                                                     └─ Mock Lazada MY adapter
 ```
 
-Next.js is used for both portals, React components for reusable screens, native Node.js HTTP for a small dependency footprint, and Prisma + MySQL for relational integrity, migrations and transactional writes. APIs are JSON. See [CONTRACT.md](CONTRACT.md); actual route implementation is under `backends/src`. The source specifications are in [documents/README.md](documents/README.md) and [documents/provider-api.md](documents/provider-api.md). The backend reads [documents/provider-products.json](documents/provider-products.json) directly and the backend Docker build copies this file from the application root into the image, preserving the same relative path. No files outside `app/` are required to run the applications.
+Next.js and TypeScript are used for both portals, typed React components for reusable screens, a TypeScript Node.js HTTP API for a small dependency footprint, and Prisma + MySQL for relational integrity, migrations and transactional writes. APIs are JSON. See [CONTRACT.md](CONTRACT.md); actual route implementation is under `backends/src`. The source specifications are in [documents/README.md](documents/README.md) and [documents/provider-api.md](documents/provider-api.md). The backend reads [documents/provider-products.json](documents/provider-products.json) directly and the backend Docker build copies this file from the application root into the image, preserving the same relative path. No files outside `app/` are required to run the applications.
 
 ### Database model
 - `ProviderProduct`: immutable upstream code, country/type, data allowance, duration, validity, USD cost.
@@ -79,7 +79,7 @@ npx prisma migrate deploy
 npm run seed
 npm run dev
 ```
-In separate terminals, from `admin` run `npm install && npm run dev`; from `client`, run `npm install && npm run dev`. Their default API target is `http://localhost:4000`; override `BACKEND_URL` when needed.
+In separate terminals, from `admin` run `npm install && npm run dev`; from `client`, run `npm install && npm run dev`. Each service supports `npm run typecheck`; `npm run build` compiles its TypeScript and validates types. Their default API target is `http://localhost:4000`; override `BACKEND_URL` when needed.
 
 To change the schema during development, edit `backends/prisma/schema.prisma`, run `npx prisma migrate dev --name <change>`, regenerate the Prisma client, and update the tests.
 

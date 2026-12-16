@@ -3,7 +3,7 @@ WORKDIR /app
 ARG BACKEND_URL=http://backend:4000
 ENV BACKEND_URL=${BACKEND_URL} NEXT_TELEMETRY_DISABLED=1
 COPY package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+RUN if [ -f package-lock.json ]; then npm ci --include=dev --no-audit --no-fund; else npm install --include=dev --no-audit --no-fund; fi
 COPY . .
 RUN npm run build
 
